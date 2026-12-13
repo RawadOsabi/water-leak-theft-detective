@@ -10,7 +10,10 @@ export const COLORS = {
   normal: 0x6fd3c1, leak: 0xf2a93b, theft: 0xe0457b, sea: 0x0d2639,
 };
 
-const PLANT = new THREE.Vector3(1.5, 0, 15.5);
+const PLANT = new THREE.Vector3(3.4, 0, 18.2);
+// Looking north from the south, like a map: the Red Sea on the left, Obhur at the top.
+const OVERVIEW = new THREE.Vector3(3, 23, 25);
+const CENTER = new THREE.Vector3(-0.5, 0, 1.2);
 
 export function createCity(container, { onSelect } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -25,30 +28,32 @@ export function createCity(container, { onSelect } = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(COLORS.ground, 34, 70);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-  camera.position.set(17, 19, 22);
+  camera.position.copy(OVERVIEW);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI * 0.46;
   controls.minDistance = 8; controls.maxDistance = 55;
-  controls.target.set(0, 0, 0);
-  controls.autoRotate = true; controls.autoRotateSpeed = 0.35;
+  controls.target.copy(CENTER);
+  controls.autoRotate = false; controls.autoRotateSpeed = 0.35;
 
   scene.add(new THREE.HemisphereLight(0xdff4ff, 0x0b2233, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(-10, 20, 8); scene.add(sun);
 
   // ---- Ground: blueprint grid, land outline, Red Sea hatching ----
-  const grid = new THREE.GridHelper(80, 80, COLORS.line, COLORS.line);
+  const grid = new THREE.GridHelper(90, 90, COLORS.line, COLORS.line);
   grid.material.transparent = true; grid.material.opacity = 0.07; grid.position.y = -0.02;
   scene.add(grid);
 
-  const coast = [];
-  for (let z = -17; z <= 17; z += 1) coast.push([-7.6 + Math.sin(z * 0.55) * 0.6 + Math.sin(z * 1.7) * 0.25 + (z < -11 ? -0.8 : 0), z]);
+  // Coastline traced from Google Maps (lat/lon projected like the districts), with Obhur creek in the north.
+  const coast = [[3.5, 60], [0.9, 24], [0.3, 17.4], [-0.3, 14.75], [-1.28, 12.11], [-2.27, 10.01], [-4.24, 8.43], [-5.6, 6.85],
+    [-6.3, 3.69], [-6.75, -0.53], [-6.95, -4.74], [-6.95, -8.95], [-6.95, -12.7], [-6.6, -13.3], [-4.0, -13.95],
+    [-3.3, -14.6], [-4.2, -15.3], [-6.5, -15.95], [-6.6, -19], [-6.3, -24], [-6.3, -60]];
   const shape = new THREE.Shape();
   shape.moveTo(coast[0][0], coast[0][1]);
   for (const [x, z] of coast) shape.lineTo(x, z);
-  shape.lineTo(12, 17); shape.lineTo(12, -17); shape.closePath();
+  shape.lineTo(60, 60); shape.lineTo(60, -60); shape.closePath();
   const landGeo = new THREE.ShapeGeometry(shape); landGeo.rotateX(Math.PI / 2);
   const land = new THREE.Mesh(landGeo, new THREE.MeshBasicMaterial({ color: COLORS.land, side: THREE.DoubleSide }));
   land.position.y = -0.01; scene.add(land);
@@ -70,7 +75,7 @@ export function createCity(container, { onSelect } = {}) {
   sea.rotation.x = -Math.PI / 2; sea.position.set(-28, -0.005, 0); scene.add(sea);
 
   const mk = (text, cls) => { const el = document.createElement('div'); el.className = cls; el.textContent = text; return new CSS2DObject(el); };
-  const seaLabel = mk('Red Sea', 'map-note'); seaLabel.position.set(-12, 0, 2); scene.add(seaLabel);
+  const seaLabel = mk('Red Sea', 'map-note'); seaLabel.position.set(-11, 0, 3); scene.add(seaLabel);
 
   // ---- Desalination plant (supply) ----
   const plant = new THREE.Group();
@@ -86,8 +91,8 @@ export function createCity(container, { onSelect } = {}) {
 
   // ---- Trunk main and branches ----
   const trunk = new THREE.CatmullRomCurve3([
-    PLANT.clone(), new THREE.Vector3(1.2, 0.08, 10), new THREE.Vector3(0.8, 0.08, 4),
-    new THREE.Vector3(0.6, 0.08, -2), new THREE.Vector3(0.4, 0.08, -8), new THREE.Vector3(-1.5, 0.08, -13.5),
+    PLANT.clone(), new THREE.Vector3(4.6, 0.08, 12), new THREE.Vector3(4.7, 0.08, 8.4), new THREE.Vector3(4.3, 0.08, 1.4),
+    new THREE.Vector3(1.0, 0.08, -2.6), new THREE.Vector3(-1.2, 0.08, -6.2), new THREE.Vector3(-2.4, 0.08, -12.3),
   ]);
   const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5fa8cf, transparent: true, opacity: 0.55, emissive: 0x0e3a55 });
   scene.add(new THREE.Mesh(new THREE.TubeGeometry(trunk, 200, 0.16, 10), pipeMat));
@@ -102,24 +107,41 @@ export function createCity(container, { onSelect } = {}) {
   });
   for (const c of branches) scene.add(new THREE.Mesh(new THREE.TubeGeometry(c, 30, 0.06, 6), pipeMat));
 
+  // Distribution mains between neighbouring districts. Water runs from the district nearer the
+  // trunk to the one further away, so you can watch it pass from district to district.
+  const feed = branches.map((c) => c.getLength());
+  const links = [], seen = new Set();
+  DISTRICTS.forEach((a, i) => {
+    DISTRICTS.map((b, j) => [j, Math.hypot(a.x - b.x, a.z - b.z)]).filter(([j, d]) => j !== i && d < 5.2)
+      .sort((p, q) => p[1] - q[1]).slice(0, 3).forEach(([j]) => {
+        const key = Math.min(i, j) + '-' + Math.max(i, j); if (seen.has(key)) return; seen.add(key);
+        const [from, to] = feed[i] <= feed[j] ? [i, j] : [j, i];
+        const A = new THREE.Vector3(DISTRICTS[from].x, 0.05, DISTRICTS[from].z), B = new THREE.Vector3(DISTRICTS[to].x, 0.05, DISTRICTS[to].z);
+        const mid = A.clone().lerp(B, 0.5); mid.y = 0.05;
+        links.push({ from, to, curve: new THREE.CatmullRomCurve3([A, mid, B]) });
+      });
+  });
+  const linkMat = new THREE.MeshStandardMaterial({ color: 0x5fa8cf, transparent: true, opacity: 0.35, emissive: 0x0e3a55 });
+  for (const l of links) scene.add(new THREE.Mesh(new THREE.TubeGeometry(l.curve, 16, 0.04, 5), linkMat));
+
   // ---- District hex towers ----
   const towers = DISTRICTS.map((d) => {
     const g = new THREE.Group();
     const h = 0.4 + (d.base / 1240) * 2.4;
-    const geo = new THREE.CylinderGeometry(1.15, 1.25, h, 6);
+    const geo = new THREE.CylinderGeometry(0.86, 0.94, h, 6);
     const mat = new THREE.MeshStandardMaterial({ color: COLORS.normal, transparent: true, opacity: 0.42, emissive: COLORS.normal, emissiveIntensity: 0.12, roughness: 0.6 });
     const body = new THREE.Mesh(geo, mat); body.position.y = h / 2; body.userData.id = d.id;
     const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: COLORS.line, transparent: true, opacity: 0.9 }));
     edges.position.y = h / 2;
     // Stacked floors to read as a built district
     for (let k = 1; k < Math.floor(h / 0.45); k++) {
-      const ring = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(1.16, 1.16, 0.001, 6)), new THREE.LineBasicMaterial({ color: COLORS.line, transparent: true, opacity: 0.18 }));
+      const ring = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.87, 0.87, 0.001, 6)), new THREE.LineBasicMaterial({ color: COLORS.line, transparent: true, opacity: 0.18 }));
       ring.position.y = k * 0.45; g.add(ring);
     }
-    const halo = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.6, 6), new THREE.MeshBasicMaterial({ color: COLORS.normal, transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
+    const halo = new THREE.Mesh(new THREE.RingGeometry(1.08, 1.2, 6), new THREE.MeshBasicMaterial({ color: COLORS.normal, transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
     halo.rotation.x = -Math.PI / 2; halo.rotation.z = Math.PI / 6; halo.position.y = 0.03;
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: COLORS.water, transparent: true, opacity: 0.0 }));
-    pool.rotation.x = -Math.PI / 2; pool.position.set(1.5, 0.02, 1.1); g.add(pool);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshBasicMaterial({ color: COLORS.water, transparent: true, opacity: 0.0 }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(1.05, 0.02, 0.8); g.add(pool);
     const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.28), new THREE.MeshStandardMaterial({ color: COLORS.theft, emissive: COLORS.theft, emissiveIntensity: 0.8 }));
     marker.position.y = h + 0.8; marker.visible = false;
     g.add(body, edges, halo, marker);
@@ -133,13 +155,14 @@ export function createCity(container, { onSelect } = {}) {
   });
 
   // ---- Water particles ----
-  const PER_BRANCH = 7, TRUNK_N = 70;
-  const total = DISTRICTS.length * PER_BRANCH + TRUNK_N;
+  const PER_BRANCH = 7, TRUNK_N = 80, PER_LINK = 5;
+  const total = DISTRICTS.length * PER_BRANCH + TRUNK_N + links.length * PER_LINK;
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: COLORS.water }), total);
   scene.add(drops);
   const dropState = [];
   for (let i = 0; i < TRUNK_N; i++) dropState.push({ curve: trunk, t: i / TRUNK_N, speed: 0.035, d: -1 });
   DISTRICTS.forEach((d, j) => { for (let i = 0; i < PER_BRANCH; i++) dropState.push({ curve: branches[j], t: i / PER_BRANCH, speed: 0.28, d: j }); });
+  links.forEach((l) => { const sp = 0.75 / l.curve.getLength(); for (let i = 0; i < PER_LINK; i++) dropState.push({ curve: l.curve, t: i / PER_LINK, speed: sp, d: l.to, link: true }); });
   const flowScale = DISTRICTS.map(() => 1);
 
   // ---- Leak spray and theft siphon particles ----
@@ -203,7 +226,7 @@ export function createCity(container, { onSelect } = {}) {
       const k = s.d >= 0 ? flowScale[s.d] : 1;
       s.t = (s.t + dt * s.speed * k) % 1;
       tmp.position.copy(s.curve.getPointAt(s.t)); tmp.position.y += 0.05;
-      tmp.scale.setScalar(1); tmp.updateMatrix(); drops.setMatrixAt(i, tmp.matrix);
+      tmp.scale.setScalar(s.link ? 0.75 : 1); tmp.updateMatrix(); drops.setMatrixAt(i, tmp.matrix);
     });
     drops.instanceMatrix.needsUpdate = true;
 
@@ -217,7 +240,7 @@ export function createCity(container, { onSelect } = {}) {
           p.life -= dt * 0.9;
           if (p.life <= 0) {
             const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 0.9 * (0.5 + ev.size * 3);
-            p.p.set(DISTRICTS[i].x + 1.5, 0.1, DISTRICTS[i].z + 1.1);
+            p.p.set(DISTRICTS[i].x + 1.05, 0.1, DISTRICTS[i].z + 0.8);
             p.v.set(Math.cos(a) * sp * 0.5, 3.4 + Math.random() * 2.2 * (0.6 + ev.size * 3), Math.sin(a) * sp * 0.5);
             p.life = 0.8 + Math.random() * 0.6;
           }
@@ -237,7 +260,7 @@ export function createCity(container, { onSelect } = {}) {
             const a = j / 18 * Math.PI * 2 + time;
             theftPos[o] = d.x + Math.cos(a) * 0.5; theftPos[o + 1] = t.h + 0.8 + Math.sin(time * 3 + j) * 0.25; theftPos[o + 2] = d.z + Math.sin(a) * 0.5;
           } else {
-            theftPos[o] = d.x + 1.2 + u * 2.4; theftPos[o + 1] = 0.12 + Math.sin(u * Math.PI) * 0.9; theftPos[o + 2] = d.z - 0.6 - u * 1.2;
+            theftPos[o] = d.x + 0.9 + u * 1.9; theftPos[o + 1] = 0.12 + Math.sin(u * Math.PI) * 0.8; theftPos[o + 2] = d.z - 0.45 - u * 1.0;
           }
         } else theftPos[o + 1] = -99;
       }
@@ -283,9 +306,9 @@ export function createCity(container, { onSelect } = {}) {
       if (id < 0) return;
       const d = DISTRICTS[id];
       controls.autoRotate = false;
-      focus = { target: new THREE.Vector3(d.x, 0.8, d.z), pos: new THREE.Vector3(d.x + 9, 9.5, d.z + 11) };
+      focus = { target: new THREE.Vector3(d.x, 0.8, d.z), pos: new THREE.Vector3(d.x + 3.5, 8.5, d.z + 11) };
     },
-    overview() { selected = -1; towers.forEach((t) => t.el.classList.remove('sel')); focus = { target: new THREE.Vector3(0, 0, 0), pos: new THREE.Vector3(17, 19, 22) }; controls.autoRotate = true; },
+    overview() { selected = -1; towers.forEach((t) => t.el.classList.remove('sel')); focus = { target: CENTER.clone(), pos: OVERVIEW.clone() }; },
     setAutoRotate(v) { controls.autoRotate = v; },
     step(dt) { frame(dt); },
     camera, controls,

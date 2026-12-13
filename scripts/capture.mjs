@@ -20,12 +20,12 @@ const ui = (page) => ({
 });
 
 const SHOTS = {
-  cityClean: { secs: 8, clean: true, at: { 0: (u) => u.js(`window.__city.overview()`) } },
+  cityClean: { secs: 8, clean: true, at: { 0: (u) => u.js(`window.__city.overview(); window.__city.setAutoRotate(true)`) } },
   leakUI: { secs: 9, at: {
     0: (u) => u.js(`window.__city.overview()`),
     1.2: (u) => u.inject(18, 'leak') } },
   leakClean: { secs: 6, clean: true, at: {
-    0: async (u) => { await u.inject(18, 'leak'); await u.js(`window.__city.camera.position.set(4,6,18); window.__city.controls.target.set(-3,1,8.5)`); } } },
+    0: async (u) => { await u.inject(18, 'leak'); await u.js(`window.__city.camera.position.set(7,6,22.5); window.__city.controls.target.set(2,1,13.6)`); } } },
   tamperUI: { secs: 13, at: {
     0: (u) => u.js(`window.__city.overview(); window.__state.bnOpen = true`),
     1.0: (u) => u.inject(7, 'tampered') } },
@@ -37,7 +37,7 @@ const SHOTS = {
   rankingUI: { secs: 7, seed: 1, at: {
     0: async (u) => { await u.js(`document.querySelector('#pause').click()`); await u.inject(12, 'illegal'); await u.inject(18, 'leak'); await u.inject(7, 'tampered'); await u.js(`window.__city.overview()`); } } },
   rankingClean: { secs: 8, clean: true, seed: 1, at: {
-    0: async (u) => { await u.js(`document.querySelector('#pause').click()`); await u.inject(12, 'illegal'); await u.inject(18, 'leak'); await u.inject(7, 'tampered'); await u.js(`window.__city.overview()`); } } },
+    0: async (u) => { await u.js(`document.querySelector('#pause').click()`); await u.inject(12, 'illegal'); await u.inject(18, 'leak'); await u.inject(7, 'tampered'); await u.js(`window.__city.overview(); window.__city.setAutoRotate(true)`); } } },
   evalUI: { secs: 6, at: {
     0: async (u) => { await u.js(`window.__showView('eval'); window.__runEval()`); await new Promise((r) => setTimeout(r, 6000)); } } },
 };
