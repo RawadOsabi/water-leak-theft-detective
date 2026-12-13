@@ -2,6 +2,8 @@
 
 CS3081 AI, Fall 2026, Effat University. Team: Rawad, Osama, Suhaib.
 
+**Status: completed.** The agent, the simulator, the evaluation and the demo video (English and Arabic) are finished.
+
 **[Try it live](https://rawadosabi.github.io/water-agent/)** · **[Watch the 1:50 demo video](https://rawadosabi.github.io/videos/water-agent-demo.mp4)** · [Project page](https://rawadosabi.github.io/project.html?p=water-agent)
 
 ![The simulator with three incidents: a leak in Al-Balad and thefts in Al-Salamah and Al-Safa, ranked as the top 3 suspects](docs/screenshot.jpg)
