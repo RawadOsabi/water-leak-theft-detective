@@ -67,12 +67,17 @@ export function createCity(container, { onSelect } = {}) {
     uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(COLORS.line) } },
     vertexShader: 'varying vec2 vP; void main(){ vP = (modelMatrix*vec4(position,1.)).xz; gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }',
     fragmentShader: `uniform float uTime; uniform vec3 uColor; varying vec2 vP;
-      void main(){ float w = sin(vP.y*2.2 + sin(vP.x*0.7+uTime*0.6)*1.4 - uTime*0.4);
-        float l = smoothstep(0.93, 1.0, w); float fade = smoothstep(-30., -8., vP.x);
-        gl_FragColor = vec4(uColor, l*0.35*fade); }`,
+      void main(){
+        // swell lines parallel to the coast, rolling in towards the shore (+x)
+        float bend = sin(vP.y*0.33 + uTime*0.45)*0.9 + sin(vP.y*0.9 - uTime*0.7)*0.25;
+        float w = sin((vP.x + bend)*1.7 - uTime*1.9);
+        float crest = smoothstep(0.94, 1.0, w);
+        float glint = smoothstep(0.985, 1.0, sin(vP.x*3.1 + vP.y*2.3 - uTime*2.6)) * 0.5;
+        float fade = smoothstep(-40., -12., vP.x);
+        gl_FragColor = vec4(uColor, (crest*0.5 + glint*0.25)*fade); }`,
   });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), seaMat);
-  sea.rotation.x = -Math.PI / 2; sea.position.set(-28, -0.005, 0); scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(70, 130), seaMat);
+  sea.rotation.x = -Math.PI / 2; sea.position.set(-31, -0.015, 0); scene.add(sea); // sits under the land, so it shows only offshore
 
   const mk = (text, cls) => { const el = document.createElement('div'); el.className = cls; el.textContent = text; return new CSS2DObject(el); };
   const seaLabel = mk('Red Sea', 'map-note'); seaLabel.position.set(-11, 0, 3); scene.add(seaLabel);
@@ -121,7 +126,7 @@ export function createCity(container, { onSelect } = {}) {
         links.push({ from, to, curve: new THREE.CatmullRomCurve3([A, mid, B]) });
       });
   });
-  const linkMat = new THREE.MeshStandardMaterial({ color: 0x5fa8cf, transparent: true, opacity: 0.35, emissive: 0x0e3a55 });
+  const linkMat = new THREE.MeshStandardMaterial({ color: 0x5fa8cf, transparent: true, opacity: 0.45, emissive: 0x0e3a55 });
   for (const l of links) scene.add(new THREE.Mesh(new THREE.TubeGeometry(l.curve, 16, 0.04, 5), linkMat));
 
   // ---- District hex towers ----
@@ -155,14 +160,14 @@ export function createCity(container, { onSelect } = {}) {
   });
 
   // ---- Water particles ----
-  const PER_BRANCH = 7, TRUNK_N = 80, PER_LINK = 5;
+  const PER_BRANCH = 7, TRUNK_N = 80, PER_LINK = 8;
   const total = DISTRICTS.length * PER_BRANCH + TRUNK_N + links.length * PER_LINK;
   const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: COLORS.water }), total);
   scene.add(drops);
   const dropState = [];
   for (let i = 0; i < TRUNK_N; i++) dropState.push({ curve: trunk, t: i / TRUNK_N, speed: 0.035, d: -1 });
   DISTRICTS.forEach((d, j) => { for (let i = 0; i < PER_BRANCH; i++) dropState.push({ curve: branches[j], t: i / PER_BRANCH, speed: 0.28, d: j }); });
-  links.forEach((l) => { const sp = 0.75 / l.curve.getLength(); for (let i = 0; i < PER_LINK; i++) dropState.push({ curve: l.curve, t: i / PER_LINK, speed: sp, d: l.to, link: true }); });
+  links.forEach((l) => { const sp = 1.5 / l.curve.getLength(); for (let i = 0; i < PER_LINK; i++) dropState.push({ curve: l.curve, t: i / PER_LINK, speed: sp, d: l.to, link: true }); });
   const flowScale = DISTRICTS.map(() => 1);
 
   // ---- Leak spray and theft siphon particles ----
@@ -226,7 +231,7 @@ export function createCity(container, { onSelect } = {}) {
       const k = s.d >= 0 ? flowScale[s.d] : 1;
       s.t = (s.t + dt * s.speed * k) % 1;
       tmp.position.copy(s.curve.getPointAt(s.t)); tmp.position.y += 0.05;
-      tmp.scale.setScalar(s.link ? 0.75 : 1); tmp.updateMatrix(); drops.setMatrixAt(i, tmp.matrix);
+      tmp.scale.setScalar(s.link ? 1.05 : 1); tmp.updateMatrix(); drops.setMatrixAt(i, tmp.matrix);
     });
     drops.instanceMatrix.needsUpdate = true;
 
@@ -283,9 +288,9 @@ export function createCity(container, { onSelect } = {}) {
 
     renderer.render(scene, camera);
     labels.render(scene, camera);
-    if (!capture && !window.__CAPTURE) requestAnimationFrame(frame);
+    if (!capture && !window.__CAPTURE) requestAnimationFrame(() => frame());
   }
-  if (!window.__CAPTURE) requestAnimationFrame(frame);
+  if (!window.__CAPTURE) requestAnimationFrame(() => frame());
 
   return {
     setEvents(ev) { events = ev; },
