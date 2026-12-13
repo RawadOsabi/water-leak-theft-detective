@@ -21,7 +21,7 @@ const ui = (page) => ({
 
 const SHOTS = {
   cityClean: { secs: 8, clean: true, seed: 8, at: { 0: (u) => u.js(`window.__city.overview(); window.__city.setAutoRotate(true)`) } },
-  leakUI: { secs: 9, at: {
+  leakUI: { secs: 9, seed: 8, at: {
     0: (u) => u.js(`window.__city.overview()`),
     1.2: (u) => u.inject(18, 'leak') } },
   leakClean: { secs: 6, clean: true, at: {
