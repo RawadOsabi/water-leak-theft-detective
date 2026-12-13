@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Water Leak & Theft Detective · Jeddah</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/src/ui/style.css" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M16 3 C16 3 6 15 6 21 a10 10 0 0 0 20 0 C26 15 16 3 16 3Z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="21" r="4.2" fill="none" stroke="#E0457B" stroke-width="1.6"/><path d="M19 24 l4 4" stroke="#E0457B" stroke-width="1.8"/></svg>
+    <div>
+      <h1>Water Leak &amp; Theft Detective</h1>
+      <p>A rules + Bayesian agent watching 20 Jeddah districts</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="live" aria-selected="true">Live network</button>
+    <button role="tab" data-view="eval" aria-selected="false">Evaluation</button>
+    <button role="tab" data-view="how" aria-selected="false">How it works</button>
+  </nav>
+</header>
+
+<main class="view-live" id="app">
+  <aside class="left panel" aria-label="Scenario controls">
+    <section>
+      <h2>Try a scenario</h2>
+      <p class="help">Pick one. The agent has to work out what happened from the meter readings alone.</p>
+      <div class="scenarios">
+        <button class="scn" data-scn="leak" style="--c:var(--leak)"><b>Burst pipe</b><span>A pipe breaks in Al-Balad</span></button>
+        <button class="scn" data-scn="tampered" style="--c:var(--theft)"><b>Meter tampering</b><span>Meters in Al-Salamah read too low</span></button>
+        <button class="scn" data-scn="illegal" style="--c:var(--theft)"><b>Illegal connection</b><span>Someone taps a pipe in Al-Safa</span></button>
+        <button class="scn" data-scn="weekend" style="--c:var(--normal)"><b>Quiet weekend</b><span>Everyone uses less. Nobody should be accused.</span></button>
+        <button class="scn" data-scn="mix" style="--c:var(--water)"><b>Three at once</b><span>Can the agent rank all three?</span></button>
+      </div>
+      <button class="btn ghost wide" id="clearAll">Reset the city</button>
+    </section>
+    <details class="more">
+      <summary>Create your own incident</summary>
+      <label class="field">District
+        <select id="district"></select>
+      </label>
+      <div class="inject">
+        <button class="btn leak" data-inject="leak"><i></i>Burst pipe</button>
+        <button class="btn theft" data-inject="illegal"><i></i>Illegal connection</button>
+        <button class="btn theft" data-inject="tampered"><i></i>Tampered meters</button>
+        <button class="btn ghost" data-inject="clear">Repair district</button>
+      </div>
+      <button class="btn solid wide" id="random">Surprise me</button>
+    </details>
+    <details class="more">
+      <summary>Advanced settings</summary>
+      <label class="field">Sensor noise <output id="noiseOut">±5%</output>
+        <input type="range" id="noise" min="5" max="15" step="1" value="5" aria-describedby="noiseHelp" />
+        <small id="noiseHelp">Higher means less reliable sensors.</small>
+      </label>
+      <label class="field">Proof needed to say “theft” <output id="thrOut">60%</output>
+        <input type="range" id="thr" min="0.4" max="0.85" step="0.05" value="0.6" aria-describedby="thrHelp" />
+        <small id="thrHelp">The agent only names theft when it is at least this sure.</small>
+      </label>
+      <label class="switch"><input type="checkbox" id="weekend" /><span></span>Weekend or holiday (low demand)</label>
+      <label class="switch"><input type="checkbox" id="truth" checked /><span></span>Show what really happened</label>
+      <label class="switch"><input type="checkbox" id="pause" /><span></span>Freeze readings</label>
+    </details>
+    <section class="log-wrap">
+      <h2>Agent alerts</h2>
+      <ol id="log" class="log"><li class="empty">No alerts. Create an incident to see the agent respond.</li></ol>
+    </section>
+  </aside>
+
+  <section class="stage" id="stage" aria-label="3D map of the Jeddah network">
+    <div class="legend">
+      <span><i style="--c:var(--normal)"></i>Normal</span>
+      <span><i style="--c:var(--leak)"></i>Leak suspected</span>
+      <span><i style="--c:var(--theft)"></i>Theft suspected</span>
+      <span class="hint">Drag to turn the map. Click a district to see why.</span>
+    </div>
+    <button class="btn ghost overview" id="overview">Whole city</button>
+    <div class="welcome" id="welcome" role="dialog" aria-labelledby="welcomeTitle" hidden>
+      <h2 id="welcomeTitle">Find the lost water</h2>
+      <p>This is a live model of 20 districts in Jeddah. Each tower is a district, and water flows to it from the desalination plant.</p>
+      <p>Start a problem, like a burst pipe or stolen water. The agent reads only the meters and tells you what it thinks happened, how sure it is, and why.</p>
+      <div class="row2">
+        <button class="btn solid" id="welcomeGo">Try a burst pipe</button>
+        <button class="btn ghost" id="welcomeClose">Explore on my own</button>
+      </div>
+    </div>
+    <div class="ranking" id="ranking" aria-live="polite"></div>
+  </section>
+
+  <aside class="right panel" id="detail" aria-label="Agent reasoning for the selected district"></aside>
+
+  <section class="page eval" id="evalPage" hidden>
+    <div class="page-inner">
+      <div class="page-head">
+        <div>
+          <h2 class="display">Does the agent meet its targets?</h2>
+          <p class="lede">500 cases per seed (40% normal, 35% leak, 25% theft, half of thefts with tampered meters), 5 seeds, compared with the three baselines from Report 3. Test data comes from the hydraulic simulator, not from the Bayesian network.</p>
+        </div>
+        <button class="btn solid big" id="runEval">Run evaluation</button>
+      </div>
+      <div id="evalOut" class="eval-out"><p class="muted">Press Run evaluation. It takes a few seconds in the browser.</p></div>
+    </div>
+  </section>
+
+  <section class="page how" id="howPage" hidden>
+    <div class="page-inner">
+      <h2 class="display">From meter readings to a named suspect</h2>
+      <p class="lede">The agent reasons in five steps. Each one is visible in the live view, so an operator can see why a district was flagged.</p>
+      <ol class="pipeline">
+        <li><b>Inputs</b><p>Each district reports its inflow, pressure, night flow at 2–4 am, and the total of its customer meters. Readings carry ±5–15% noise, and thieves may tamper with meters so they under-report by 30–70%.</p></li>
+        <li><b>Rules</b><p>Forward chaining turns numbers into four facts. R1: water in exceeds meters by more than 10%. R2: pressure below normal. R3: night flow above normal. R4: meters below their 30-day average. Limits come from leak-free runs.</p></li>
+        <li><b>Bayesian network</b><p>The hidden cause (normal, leak or theft) depends on pipe age, and explains the facts. A hidden tampered-meter node explains low meters, while a weekend explains them innocently. Exact inference by variable elimination.</p></li>
+        <li><b>Decision and ranking</b><p>The most likely cause wins, but the agent says theft only when P(theft) ≥ 0.6, because accusing a district is costly. Districts are ranked by 1 − P(normal).</p></li>
+        <li><b>Evaluation</b><p>Results are checked against the simulator's true labels and against a fixed in-vs-out threshold, rules on their own, and ranking by the largest loss.</p></li>
+      </ol>
+      <div class="sig">
+        <p><b>Why it can tell a leak from theft.</b> A leak lowers pressure and keeps water flowing at night. Theft loses water at normal pressure, and a tampered meter reads below its own history. A fixed threshold sees only the missing water, so it cannot separate the two.</p>
+        <p class="muted">CS3081 Artificial Intelligence, Fall 2026, Effat University. Instructor: Dr. Naila Marir. Team: Rawad, Osama, Suhaib.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="/src/ui/main.js"></script>
+</body>
+</html>

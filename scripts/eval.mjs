@@ -1,0 +1,11 @@
+import { evaluate, robustness, tuneTheftThreshold } from '../src/model/evaluate.js';
+import { calibrate } from '../src/model/rules.js';
+const f = (o) => `${(o.mean*100).toFixed(1)}±${(o.sd*100).toFixed(1)}`;
+console.log('limits@5%', calibrate(0.05));
+const t = tuneTheftThreshold(0.05); console.log('tuned theft threshold', t);
+const e = evaluate({ noise: 0.05, theftThreshold: t });
+for (const m of ['agent','threshold','rules']) console.log(m.padEnd(10), 'acc', f(e[m].accuracy), 'theftRec', f(e[m].theftRecall), 'falseTheft', f(e[m].falseTheft), 'top3', f(e[m].top3));
+console.log('confusion', JSON.stringify(e.confusion));
+const r = robustness({ theftThreshold: t });
+for (const x of r.byNoise) console.log('noise', x.noise, 'acc', f(x.accuracy), 'top3', f(x.top3), 'theftRec', f(x.theftRecall), 'FT', f(x.falseTheft));
+console.log('cpt±20 acc', f(r.cpt.accuracy));

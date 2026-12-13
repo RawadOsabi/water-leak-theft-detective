@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const out = process.argv[2];
+const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, defaultViewport: { width: 1600, height: 900 }, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const p = await b.newPage();
+await p.evaluateOnNewDocument((sd) => { window.__CAPTURE = true; window.__SEED = sd; }, +(process.argv[3] || 1));
+await p.goto('http://localhost:5173/', { waitUntil: 'networkidle0' });
+await p.evaluate(() => document.fonts.ready);
+const settle = (n = 60) => p.evaluate((n) => { for (let i = 0; i < n; i++) window.__step(1 / 30); }, n);
+const scn = async (name, extra = '') => { await p.evaluate((name, extra) => { document.querySelector('#pause').checked = true; window.__state.paused = true; eval(extra); document.querySelector(`.scn[data-scn="${name}"]`).click(); }, name, extra); await settle(); };
+const shot = (f) => p.screenshot({ path: `${out}/${f}.jpg`, type: 'jpeg', quality: 86 });
+await scn('leak'); await shot('water-leak');
+await scn('tampered', 'window.__state.bnOpen = true'); await p.evaluate(() => document.querySelector('.right.panel').scrollTop = 60); await settle(5); await shot('water-tamper');
+await p.evaluate(() => { window.__state.bnOpen = false; });
+await scn('weekend'); await shot('water-weekend');
+await scn('mix'); const lab = await p.evaluate(() => [18,7,12].map(i => window.__state.result.districts[i].label).join(',')); console.log('mix', lab); await shot('water-ranking');
+await p.evaluate(() => window.__showView('eval')); await p.evaluate(() => window.__runEval && window.__runEval()); await new Promise(r => setTimeout(r, 15000)); await shot('water-eval');
+await b.close(); console.log('done');
