@@ -2,7 +2,7 @@
 
 CS3081 Artificial Intelligence, Effat College of Engineering, Fall 2026
 Instructor: Dr Naila Marir
-Group: [X], Section: 1
+Group: 17, Section: 1
 
 ## Links
 
@@ -63,6 +63,6 @@ The agent itself (rules, Bayesian network, inference) uses only the Python stand
 
 | Name | Student ID | What she or he did |
 |---|---|---|
-| Rawad Osabi | [ID] | [what he built] |
-| Osama [Surname] | [ID] | [what he built] |
-| Suhaib [Surname] | [ID] | [what he built] |
+| Rawad Osabi | S24109230 | (~50%) The whole agent: the simulator of 20 Jeddah districts, rules R1–R4, the Bayesian network with exact inference, the decision step (theft only if P ≥ 0.6) and ranking, the demo, the tests, the GitHub repo and the 3D simulator. |
+| Osama Bafaraj | S24109608 | (~25%) The research and the baselines: the problem and research question, the literature review and gaps, and the three comparison methods (fixed threshold, rules only, max-imbalance). |
+| Suhaib Abdulqader | S23208892 | (~25%) The evaluation: the 2,500 test cases, the results table and figures, the robustness tests (noise and ±20% probabilities), the confusion matrix and the failure analysis. |
