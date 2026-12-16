@@ -7,7 +7,7 @@ Group: 17, Section: 1
 ## Links
 
 - GitHub: https://github.com/RawadOsabi/water-leak-theft-detective
-- Video (5 minutes maximum): [paste link]
+- Video (5 minutes maximum): https://youtu.be/PNOv6nXKsQA
 - Live 3D simulator (optional, runs in the browser): https://rawadosabi.github.io/water-agent/
 - Project overview film (1:50, English): https://rawadosabi.github.io/videos/water-agent-demo.mp4. It explains the problem and how the agent reasons, then shows five scenarios in the 3D simulator and the results. It is a short overview, separate from the 5-minute course video above.
 
